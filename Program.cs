@@ -8,9 +8,19 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 
 // Adicionar serviço de Banco de Dados (EntityFramework)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"))
-);
+{
+    if (!string.IsNullOrWhiteSpace(connectionString))
+    {
+        options.UseSqlServer(connectionString);
+    }
+    else
+    {
+        options.UseSqlite("Data Source=techchallenge.db");
+    }
+});
 
 // Adicionar o serviço de Identidade da MicroSoft
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(
@@ -66,40 +76,59 @@ app.MapControllerRoute(
 // ============================================================
 using (var scope = app.Services.CreateScope())
 {
-    var roleManager = scope.ServiceProvider
-        .GetRequiredService<RoleManager<IdentityRole>>();
+    var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("Startup");
 
-    string[] roles = {"Admin", "Professor", "Aluno"};
-
-    foreach (var role in roles)
+    try
     {
-        if (!await roleManager.RoleExistsAsync(role))
+        var dbContext = services.GetRequiredService<AppDbContext>();
+        await dbContext.Database.MigrateAsync();
+        var canConnect = await dbContext.Database.CanConnectAsync();
+
+        if (!canConnect)
         {
-            await roleManager.CreateAsync(new IdentityRole(role));
+            logger.LogWarning("Banco de dados indisponível no momento. O seed inicial foi ignorado para permitir a inicialização da aplicação.");
+        }
+        else
+        {
+            var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+
+            string[] roles = { "Admin", "Professor", "Aluno" };
+
+            foreach (var role in roles)
+            {
+                if (!await roleManager.RoleExistsAsync(role))
+                {
+                    await roleManager.CreateAsync(new IdentityRole(role));
+                }
+            }
+
+            var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
+
+            string adminEmail = "admin@techchallenge.com.br";
+
+            if (await userManager.FindByEmailAsync(adminEmail) == null)
+            {
+                var admin = new IdentityUser
+                {
+                    UserName = adminEmail,
+                    Email = adminEmail,
+                    EmailConfirmed = true
+                };
+
+                var result = await userManager.CreateAsync(admin, "Admin@123");
+
+                if (result.Succeeded)
+                {
+                    await userManager.AddToRoleAsync(admin, "Admin");
+                }
+            }
         }
     }
-
-    var userManager = scope.ServiceProvider
-        .GetRequiredService<UserManager<IdentityUser>>();
-
-    string adminEmail = "admin@techchallenge.com.br";
-
-    if (await userManager.FindByEmailAsync(adminEmail) == null)
+    catch (Exception ex)
     {
-        var admin = new IdentityUser
-        {
-            UserName = adminEmail,
-            Email = adminEmail,
-            EmailConfirmed = true
-        };
-
-        var result = await userManager.CreateAsync(
-            admin,"Admin@123");
-
-        if (result.Succeeded)
-        {
-            await userManager.AddToRoleAsync(admin,"Admin");
-        }
+        logger.LogWarning(ex, "Não foi possível concluir o seed inicial do banco de dados. A aplicação continuará iniciando.");
     }
 }
 
