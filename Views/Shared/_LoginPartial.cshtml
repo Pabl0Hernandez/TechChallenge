@@ -3,14 +3,18 @@
 
 @if (SignInManager.IsSignedIn(User))
 {
-    <span>Ola, @User.Identity?.Name!</span>
-    <form asp-action="Logout" method="post">
-        @Html.AntiForgeryToken()
-        <button type="submit">Sair</button>
-    </form>
+    <div class="d-flex align-items-center gap-2 auth-box">
+        <span class="text-light-emphasis fw-semibold">Olá, @User.Identity?.Name!</span>
+        <form asp-action="Logout" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3">Sair</button>
+        </form>
+    </div>
 }
 else
 {
-    <a asp-controller="Account" asp-action="Register">Cadastro </a>
-    <a asp-controller="Account" asp-action="Login"> Entrar</a>
+    <div class="d-flex align-items-center gap-2 auth-box">
+        <a class="btn btn-outline-light btn-sm rounded-pill px-3" asp-controller="Account" asp-action="Register">Cadastro</a>
+        <a class="btn btn-light btn-sm rounded-pill px-3" asp-controller="Account" asp-action="Login">Entrar</a>
+    </div>
 }
