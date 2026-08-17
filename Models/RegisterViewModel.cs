@@ -26,3 +26,6 @@ public class RegisterViewModel
     [Required(ErrorMessage = "O perfil é obrigatório")]
     public string Role { get; set; } // Aluno ou Professor
 }
+
+
+
